@@ -5,12 +5,17 @@ from langchain_community.vectorstores import FAISS
 
 def create_vector_store(chunks):
 
-    # Load embedding model
+    if not chunks:
+        raise ValueError(
+            "No readable text found in the uploaded PDFs."
+        )
+
+    # Load Hugging Face embedding model
     embeddings = HuggingFaceEmbeddings(
         model_name="sentence-transformers/all-MiniLM-L6-v2"
     )
 
-    # Convert chunks into embeddings
+    # Create FAISS vector database
     vector_store = FAISS.from_documents(
         chunks,
         embeddings
