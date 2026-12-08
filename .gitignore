@@ -1,26 +1,25 @@
 
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.streamlit/secrets.toml
 
 # Python cache
 __pycache__/
 *.pyc
 
-# Local databases
+# SQLite databases
 *.db
 *.db-shm
 *.db-wal
 
-# Streamlit
-.streamlit/secrets.toml
+# Generated vector databases
+faiss_index/
+vector_store/
 
 # Temporary files
 .DS_Store
 data/
-
-# Generated vector indexes
-faiss_index/

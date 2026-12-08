@@ -1,6 +1,7 @@
 
 from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
+
 from dotenv import load_dotenv
 import os
 
@@ -16,38 +17,83 @@ def get_answer(vector_store, question):
 
     relevant_docs = retriever.invoke(question)
 
-    # Combine retrieved context
-    context = "\n\n".join(
-        doc.page_content for doc in relevant_docs
+    if not relevant_docs:
+        return {
+            "answer": "No relevant information was found in the uploaded documents.",
+            "sources": []
+        }
+
+    context_parts = []
+    sources = []
+
+    # Extract content and source metadata
+    for doc in relevant_docs:
+
+        filename = doc.metadata.get(
+            "source",
+            "Unknown document"
+        )
+
+        # Convert zero-based page to normal page number
+        page = int(
+            doc.metadata.get("page", 0)
+        ) + 1
+
+        context_parts.append(
+            f"""
+            [Source: {filename}, Page: {page}]
+
+            {doc.page_content}
+            """
+        )
+
+        sources.append({
+            "filename": filename,
+            "page": page
+        })
+
+    context = "\n\n".join(context_parts)
+
+    # Initialize Groq model
+    model_name = os.getenv(
+        "GROQ_MODEL",
+        "openai/gpt-oss-120b"
     )
 
-    # Initialize LLM
     llm = ChatGroq(
-        model="openai/gpt-oss-120b",
+        model=model_name,
         temperature=0
     )
 
     # Create prompt
     prompt = ChatPromptTemplate.from_template("""
-    You are DocuMind AI, a PDF assistant.
+    You are DocuMind AI, an intelligent PDF assistant.
 
-    Answer the question using only the
+    Answer the user's question using only the
     provided document context.
 
-    If the answer is not available in the
-    document, say:
-    "The answer is not available in the uploaded PDF."
+    Instructions:
 
-    Context:
+    1. Give clear and well-structured answers.
+    2. Do not invent facts.
+    3. If the information is unavailable, say:
+       "The answer is not available in the uploaded documents."
+    4. Cite relevant information using the exact
+       filename and page number provided in the context.
+    5. Do not invent source names or page numbers.
+
+    DOCUMENT CONTEXT:
+
     {context}
 
-    Question:
+    USER QUESTION:
+
     {question}
 
-    Answer:
+    ANSWER:
     """)
 
-    # Generate response
+    # Generate answer
     chain = prompt | llm
 
     response = chain.invoke({
@@ -55,4 +101,23 @@ def get_answer(vector_store, question):
         "question": question
     })
 
-    return response.content
+    # Remove duplicate source references
+    unique_sources = []
+    seen = set()
+
+    for source in sources:
+
+        key = (
+            source["filename"],
+            source["page"]
+        )
+
+        if key not in seen:
+
+            seen.add(key)
+            unique_sources.append(source)
+
+    return {
+        "answer": response.content,
+        "sources": unique_sources
+    }
